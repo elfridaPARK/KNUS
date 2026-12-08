@@ -226,7 +226,10 @@ async function loadAll(quiet){
   else{noLL=true;z=zOfPlace(o.place)||ZK[0];[x,y]=MAP.hubs[z]}
   const hist=[{t:fmt(o.created_at),m:'앱에서 신고 접수'}];
   if(o.status!=='접수'&&o.updated_at)hist.push({t:fmt(o.updated_at),m:o.status==='처리완료'?'처리 완료: '+(o.admin_note||''):o.status==='반려'?'반려: '+(o.admin_note||''):'관리자가 문서를 열람해 검토 중으로 전환'});
-  return{id:o.code||o.id.slice(0,8),uuid:o.id,type:o.category,title:o.category+' · '+o.place,placeName:o.place,desc:o.memo||'(내용 없음)',by:'앱 사용자(익명)',at:fmt(o.created_at),status:o.status,photos:0,memo:o.admin_note||'',done:o.status==='처리완료'?fmt(o.updated_at):'',z,x:Math.round(x),y:Math.round(y),noLL,hist}});
+  return{id:o.code||o.id.slice(0,8),uuid:o.id,type:o.category,title:o.category+' · '+o.place,placeName:o.place,desc:o.memo||'(내용 없음)',by:'앱 사용자(익명)',at:fmt(o.created_at),status:o.status,photos:(o.photos||[]).length,ppaths:o.photos||[],imgs:[],memo:o.admin_note||'',done:o.status==='처리완료'?fmt(o.updated_at):'',z,x:Math.round(x),y:Math.round(y),noLL,hist}});
+ // 사진: 비공개 버킷 → 1시간짜리 서명 URL 일괄 발급
+ const allP=S.reports.flatMap(r=>r.ppaths);
+ if(allP.length){try{const sg=await api('/storage/v1/object/sign/fac-photos',{method:'POST',body:JSON.stringify({expiresIn:3600,paths:allP})});const m={};(sg||[]).forEach(x=>{if(x.signedURL)m[x.path]=SUPA+'/storage/v1'+x.signedURL});S.reports.forEach(r=>{r.imgs=r.ppaths.map(q=>m[q]).filter(Boolean)})}catch(e){console.warn('사진 URL 발급 실패',e)}}
  S.outside=0;S.kb=[];
  (kr||[]).forEach(k=>{if(k.lon==null)return;if(!inMap(k.lon,k.lat)){S.outside++;return}const[x,y]=fromLL(k.lon,k.lat);S.kb.push({z:nearZ(x,y),x:Math.round(x),y:Math.round(y),d:fmt(k.created_at).slice(0,10)})});
  S.closures=(cl||[]).filter(c=>Array.isArray(c.coords)&&c.coords.length).map(c=>({id:c.id,type:c.kind,title:c.title,from:c.start_date||'2000-01-01',to:c.end_date||'9999-12-31',reason:c.note||'',avoid:c.avoid,active:c.active,pts:c.coords.map(p=>fromLL(p[0],p[1]).map(v=>Math.round(v)))}));
@@ -333,7 +336,7 @@ function reportDoc(r){
  <tr><th>좌표</th><td colspan="3">${r.noLL?'GPS 미사용 · 신고자가 선택한 건물('+esc(r.placeName)+') 위치로 표시':`경도 ${lo.toFixed(6)} · 위도 ${la.toFixed(6)} (WGS84, 앱 GPS 자동 입력)`}</td></tr>
  <tr><th>신고 내용</th><td colspan="3"><b>${esc(r.title)}</b><br>${esc(r.desc)}</td></tr></tbody></table>
  <div class="sec">현장 사진 (${r.photos}장)</div>
- ${r.photos?'':'<div class="pb note">첨부 사진 없음 (현재 앱은 사진을 전송하지 않습니다)</div>'}<div class="photos">${Array.from({length:Math.min(r.photos,4)},(_,i)=>(r.imgs&&r.imgs[i]?`<img class="pimg" src="${r.imgs[i]}" alt="신고자 첨부 사진 ${i+1}" loading="lazy">`:`<div class="ph">신고자 첨부 사진 ${i+1}<br>(시연용 자리표시)</div>`)).join('')}</div>
+ ${r.photos?'':'<div class="pb note">첨부 사진 없음</div>'}<div class="photos">${Array.from({length:Math.min(r.photos,4)},(_,i)=>(r.imgs&&r.imgs[i]?`<a href="${r.imgs[i]}" target="_blank" rel="noopener"><img class="pimg" src="${r.imgs[i]}" alt="신고자 첨부 사진 ${i+1}" loading="lazy"></a>`:`<div class="ph">사진 ${i+1}<br>불러오지 못함</div>`)).join('')}</div>
  <div class="sec">신고 위치</div>
  <div class="mapbox" style="border:0;border-radius:0"><svg viewBox="${vb}" role="img" aria-label="신고 위치 지도">${osmBase()}${pin}</svg></div>
  ${droneBlock(r)}
