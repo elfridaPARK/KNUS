@@ -370,10 +370,10 @@ async function exportXlsx(){
  const L=S.reports.filter(r=>U.hsel[r.id]).sort((x,y)=>y.at.localeCompare(x.at));if(!L.length){toast('엑셀로 내보낼 신고를 먼저 선택하세요.');return}
  const rows=L.map(r=>{const[lo,la]=toLL(r.x,r.y);return{'신고번호':r.id,'신고일시':r.at,'유형':r.type,'제목':r.title,'신고 내용':r.desc,'구역':ZN[r.z],'장소':r.place||'실외','경도':+lo.toFixed(6),'위도':+la.toFixed(6),'신고자':r.by,'상태':r.status,'처리일시':r.done||'','처리 메모':r.memo||'','처리 이력':r.hist.map(h=>h.t+' '+h.m).join(' / ')}});
  const day=NOW().slice(0,10).replace(/-/g,'');let name,data;
- if(window.XLSX){const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[12,17,12,22,40,16,8,11,11,10,10,17,22,50].map(w=>({wch:w}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'처리이력');data=new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]);name=`시설물신고_처리이력_${day}.xlsx`}
+ if(window.XLSX){const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[12,17,12,22,40,16,8,11,11,10,10,17,22,50].map(w=>({wch:w}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'처리이력');data=new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});name=`시설물신고_처리이력_${day}.xlsx`}
  else{const k=Object.keys(rows[0]),q=v=>'"'+String(v).replace(/"/g,'""')+'"';data='\ufeff'+[k.map(q).join(',')].concat(rows.map(r=>k.map(c=>q(r[c])).join(','))).join('\r\n');name=`시설물신고_처리이력_${day}.csv`}
- const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null;
- if(!dl){toast('이 화면에서는 파일 저장을 지원하지 않습니다.');return}
+ const dl=window.claude&&window.claude.use?await window.claude.use('downloads').catch(()=>null):null;
+ if(!dl){try{const b=data instanceof Blob?data:new Blob([data],{type:'text/csv;charset=utf-8'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(u)},4000);toast(L.length+'건을 엑셀로 내려받았습니다.')}catch(e){toast('파일을 저장할 수 없습니다.')}return}
  try{await dl.save({filename:name,data});toast(L.length+'건을 저장했습니다.')}catch(e){toast(e&&e.code==='declined'?'저장을 취소했습니다.':'파일을 저장할 수 없습니다.')}}
 function vReports(){
  const L=S.reports.filter(r=>U.rf==='전체'||r.status===U.rf).sort((a,b)=>b.at.localeCompare(a.at));
